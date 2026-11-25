@@ -1,16 +1,14 @@
+from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 from PIL import Image
 import numpy as np
 import torch
-from nodes.impl.upscale.tiler import MaxTileSize, NoTiling, Tiler
-from nodes.impl.pytorch.auto_split import pytorch_auto_split
-from nodes.impl import image_utils
-from nodes.load_model import load_model
 from modules import devices, scripts, script_callbacks # pylint: disable=wrong-import-order
 from modules.shared import opts, log, paths, readfile, OptionInfo # pylint: disable=wrong-import-order
 from modules.upscaler import Upscaler, UpscalerData # pylint: disable=wrong-import-order
 if TYPE_CHECKING:
+    from nodes.impl.upscale.tiler import Tiler
     from nodes.impl.pytorch.types import PyTorchSRModel
 
 
@@ -74,12 +72,14 @@ class UpscalerChaiNNer(Upscaler):
                 log.debug(f"Upscaler cached: type={self.name} model={info.local_data_path}")
             model=self.models[info.local_data_path]
         else:
+            from nodes.load_model import load_model
             model: PyTorchSRModel = load_model(info.local_data_path, device=devices.device, fp16=self.fp16)
             log.info(f'Upscaler loaded: type="{self.name}" model="{info.local_data_path}"')
             self.models[info.local_data_path] = model
         return model
 
     def parse_tile_size_input(self, tile_size: int) -> Tiler:
+        from nodes.impl.upscale.tiler import MaxTileSize, NoTiling
         if tile_size == 0:
             return MaxTileSize(tile_size)
         elif tile_size == -1:
@@ -97,6 +97,8 @@ class UpscalerChaiNNer(Upscaler):
             return img
         tile_size = opts.data.get('upscaler_tile_size', 192)
         try:
+            from nodes.impl.pytorch.auto_split import pytorch_auto_split
+            from nodes.impl import image_utils
             with devices.inference_context(), devices.without_autocast():
                 if isinstance(img, Image.Image):
                     data = np.array(img)
